@@ -2,6 +2,8 @@
 
 A responsive scientific calculator with a React frontend and a Go expression API. The backend owns parsing and evaluation, so precedence and arithmetic behavior stay consistent across clients.
 
+![Radian CX-08 scientific calculator interface](./fullstack-calculator.jpg)
+
 ## Features
 
 - Addition, subtraction, multiplication, division, exponentiation, square root, and percentage
