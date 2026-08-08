@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { calculate } from './api/calculations'
+import { calculate, CalculationError } from './api/calculations'
 
 type KeyTone = 'number' | 'function' | 'operator' | 'equals'
 
@@ -9,6 +9,11 @@ interface CalculatorKey {
   ariaLabel?: string
   tone?: KeyTone
   wide?: boolean
+}
+
+interface DisplayError {
+  code: string
+  message: string
 }
 
 const keys: CalculatorKey[] = [
@@ -39,6 +44,16 @@ const keys: CalculatorKey[] = [
 const operators = new Set(['+', '-', '*', '/', '^'])
 const loadingDelayMs = 150
 const minimumLoadingDurationMs = 300
+const toastDurationMs = 8000
+const errorLabels: Record<string, string> = {
+  calculation_failed: 'SERVER ERROR',
+  invalid_expression: 'SYNTAX ERROR',
+  invalid_request: 'REQUEST ERROR',
+  invalid_response: 'RESPONSE ERROR',
+  math_error: 'MATH ERROR',
+  network_error: 'NETWORK ERROR',
+  request_error: 'REQUEST ERROR',
+}
 
 function delay(duration: number) {
   return new Promise((resolve) => window.setTimeout(resolve, duration))
@@ -53,10 +68,20 @@ function appendDecimal(expression: string) {
   return currentNumber.includes('.') ? expression : `${expression}${currentNumber ? '.' : '0.'}`
 }
 
+function displayErrorLabel(code: string) {
+  return errorLabels[code] ?? 'ERROR'
+}
+
+function errorTitle(code: string) {
+  const label = displayErrorLabel(code)
+  return label === 'ERROR' ? 'Calculation error' : label.toLowerCase().replace(/^./, (letter) => letter.toUpperCase())
+}
+
 export default function App() {
   const [expression, setExpression] = useState('')
   const [result, setResult] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<DisplayError | null>(null)
+  const [toast, setToast] = useState<DisplayError | null>(null)
   const [loading, setLoading] = useState(false)
   const [showCalculating, setShowCalculating] = useState(false)
   const [displayRevision, setDisplayRevision] = useState(0)
@@ -72,6 +97,7 @@ export default function App() {
     setLoading(true)
     setShowCalculating(false)
     setError(null)
+    setToast(null)
 
     let calculatingShownAt: number | null = null
     const loadingTimer = window.setTimeout(() => {
@@ -97,7 +123,14 @@ export default function App() {
       }
       if (controller.signal.aborted) return
       setResult(null)
-      setError(caughtError instanceof Error ? caughtError.message : 'Unable to calculate')
+      const failure = caughtError instanceof CalculationError
+        ? { code: caughtError.code, message: caughtError.message }
+        : {
+            code: 'network_error',
+            message: caughtError instanceof Error ? caughtError.message : 'Unable to calculate',
+          }
+      setError(failure)
+      setToast(failure)
       setDisplayRevision((current) => current + 1)
     } finally {
       window.clearTimeout(loadingTimer)
@@ -111,6 +144,7 @@ export default function App() {
   const pressKey = (value: string) => {
     if (loading) return
     setError(null)
+    setToast(null)
 
     if (value === 'clear') {
       setExpression('')
@@ -172,6 +206,12 @@ export default function App() {
 
   useEffect(() => () => requestRef.current?.abort(), [])
 
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), toastDurationMs)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
   return (
     <main className="relative flex min-h-dvh items-center justify-center overflow-hidden px-3 py-5 font-panel text-slate-100 sm:px-6 sm:py-10">
       <div className="ambient-grid" aria-hidden="true" />
@@ -211,7 +251,9 @@ export default function App() {
               {showCalculating ? (
                 <span className="scan-text display-state text-lg tracking-[0.22em]">CALCULATING</span>
               ) : error ? (
-                <span key={`error-${displayRevision}`} className="display-state">{error}</span>
+                <span key={`error-${displayRevision}`} className="display-state text-xl tracking-[0.14em] sm:text-2xl">
+                  {displayErrorLabel(error.code)}
+                </span>
               ) : result !== null ? (
                 <span key={`result-${displayRevision}`} className="display-state">= {result}</span>
               ) : null}
@@ -245,6 +287,21 @@ export default function App() {
           <span>Esc = clear</span>
         </footer>
       </section>
+
+      {toast ? (
+        <aside className="error-toast fixed inset-x-4 bottom-4 z-20 ml-auto max-w-sm sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-6 sm:w-full" role="alert">
+          <div className="flex items-start gap-3">
+            <span className="error-toast-icon" aria-hidden="true">!</span>
+            <div className="min-w-0 flex-1">
+              <p className="break-all text-[0.58rem] font-bold uppercase tracking-[0.2em] text-rose-300/70">{toast.code}</p>
+              <h2 className="mt-1 text-sm font-semibold tracking-wide text-rose-100">{errorTitle(toast.code)}</h2>
+              <p className="mt-2 max-h-32 overflow-auto break-words pr-2 text-sm leading-relaxed text-slate-300">{toast.message}</p>
+            </div>
+            <button className="error-toast-close" type="button" aria-label="Dismiss error" onClick={() => setToast(null)}>×</button>
+          </div>
+          <span className="error-toast-timer" aria-hidden="true" />
+        </aside>
+      ) : null}
     </main>
   )
 }
