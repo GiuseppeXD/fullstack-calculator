@@ -21,6 +21,7 @@ func TestCalculationHandler(t *testing.T) {
 	}{
 		{name: "valid expression", body: `{"expression":"sqrt(16) + 2^3"}`, wantStatus: http.StatusOK, wantResult: float64Pointer(12)},
 		{name: "zero result", body: `{"expression":"1 - 1"}`, wantStatus: http.StatusOK, wantResult: float64Pointer(0)},
+		{name: "percentage", body: `{"expression":"200 * 10%"}`, wantStatus: http.StatusOK, wantResult: float64Pointer(20)},
 		{name: "malformed JSON", body: `{"expression":`, wantStatus: http.StatusBadRequest, wantCode: "invalid_request"},
 		{name: "missing expression", body: `{}`, wantStatus: http.StatusBadRequest, wantCode: "invalid_request"},
 		{name: "null expression", body: `{"expression":null}`, wantStatus: http.StatusBadRequest, wantCode: "invalid_request"},

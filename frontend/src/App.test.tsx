@@ -41,6 +41,11 @@ describe('calculator', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.getByTestId('expression')).toHaveTextContent('0')
+
+    fireEvent.keyDown(window, { key: '5' })
+    fireEvent.keyDown(window, { key: '0' })
+    fireEvent.keyDown(window, { key: '%' })
+    expect(screen.getByTestId('expression')).toHaveTextContent('50%')
   })
 
   it('submits the complete expression and displays the result', async () => {
@@ -59,6 +64,22 @@ describe('calculator', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/calculations', expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({ expression: 'sqrt(9)^2' }),
+    }))
+  })
+
+  it('submits a postfix percentage from the keypad', async () => {
+    const fetchMock = mockFetch({ result: 0.5 })
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: '5' }))
+    await user.click(screen.getByRole('button', { name: '0' }))
+    await user.click(screen.getByRole('button', { name: 'Percentage' }))
+    await user.click(screen.getByRole('button', { name: 'Calculate result' }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('= 0.5'))
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/calculations', expect.objectContaining({
+      body: JSON.stringify({ expression: '50%' }),
     }))
   })
 
