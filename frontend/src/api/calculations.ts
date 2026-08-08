@@ -10,8 +10,20 @@ interface ErrorResponse {
   error?: {
     code?: string
     message?: string
+    position?: number
   }
   message?: string
+}
+
+export class CalculationError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly position?: number,
+  ) {
+    super(message)
+    this.name = 'CalculationError'
+  }
 }
 
 export async function calculate(
@@ -32,12 +44,16 @@ export async function calculate(
     } catch {
       // A non-JSON error still gets a useful status-based message.
     }
-    throw new Error(details.error?.message ?? details.message ?? `Calculation failed (${response.status})`)
+    throw new CalculationError(
+      details.error?.code ?? 'request_error',
+      details.error?.message ?? details.message ?? `Calculation failed (${response.status})`,
+      details.error?.position,
+    )
   }
 
   const data = (await response.json()) as Partial<CalculationResponse>
   if (typeof data.result !== 'number' || !Number.isFinite(data.result)) {
-    throw new Error('The server returned an invalid result')
+    throw new CalculationError('invalid_response', 'The server returned an invalid result')
   }
 
   return { result: data.result }

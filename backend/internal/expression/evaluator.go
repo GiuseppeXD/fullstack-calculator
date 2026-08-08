@@ -23,9 +23,6 @@ type Error struct {
 }
 
 func (e *Error) Error() string {
-	if e.Kind == SyntaxError {
-		return fmt.Sprintf("%s at position %d", e.Message, e.Position)
-	}
 	return e.Message
 }
 
@@ -38,7 +35,7 @@ func Evaluate(input string) (float64, error) {
 	if len(input) > MaxExpressionLength {
 		return 0, &Error{
 			Kind:     SyntaxError,
-			Message:  fmt.Sprintf("expression exceeds the %d-byte limit", MaxExpressionLength),
+			Message:  "The expression is too long. Shorten it before calculating.",
 			Position: MaxExpressionLength,
 		}
 	}
@@ -46,7 +43,7 @@ func Evaluate(input string) (float64, error) {
 	p := parser{input: input}
 	p.skipWhitespace()
 	if p.atEnd() {
-		return 0, p.syntaxError("expression is empty")
+		return 0, p.syntaxError("Enter an expression before calculating.")
 	}
 
 	result, err := p.parseExpression()
@@ -55,10 +52,10 @@ func Evaluate(input string) (float64, error) {
 	}
 	p.skipWhitespace()
 	if !p.atEnd() {
-		return 0, p.syntaxError(fmt.Sprintf("unexpected token %q", p.input[p.position]))
+		return 0, p.syntaxError(fmt.Sprintf("The symbol %q cannot be used here.", p.input[p.position]))
 	}
 	if !isFinite(result) {
-		return 0, p.mathError("result is not a finite number")
+		return 0, p.mathError("The result is too large or undefined.")
 	}
 	return result, nil
 }
@@ -96,7 +93,7 @@ func (p *parser) parseAdditive() (float64, error) {
 			left -= right
 		}
 		if !isFinite(left) {
-			return 0, p.mathError("operation produced a non-finite result")
+			return 0, p.mathError("The result is too large or undefined.")
 		}
 	}
 }
@@ -123,12 +120,12 @@ func (p *parser) parseMultiplicative() (float64, error) {
 			left *= right
 		} else {
 			if right == 0 {
-				return 0, p.mathError("division by zero")
+				return 0, p.mathError("Division by zero is not allowed.")
 			}
 			left /= right
 		}
 		if !isFinite(left) {
-			return 0, p.mathError("operation produced a non-finite result")
+			return 0, p.mathError("The result is too large or undefined.")
 		}
 	}
 }
@@ -168,7 +165,7 @@ func (p *parser) parsePower() (float64, error) {
 
 	result := math.Pow(base, exponent)
 	if !isFinite(result) {
-		return 0, p.mathError("exponentiation produced a non-finite result")
+		return 0, p.mathError("This exponent produces a result that is too large or undefined.")
 	}
 	return result, nil
 }
@@ -176,7 +173,7 @@ func (p *parser) parsePower() (float64, error) {
 func (p *parser) parsePrimary() (float64, error) {
 	p.skipWhitespace()
 	if p.atEnd() {
-		return 0, p.syntaxError("expected a value")
+		return 0, p.syntaxError("The expression is incomplete. Add a number or another expression to complete it.")
 	}
 
 	if p.current() == '(' {
@@ -187,7 +184,7 @@ func (p *parser) parsePrimary() (float64, error) {
 		}
 		p.skipWhitespace()
 		if p.atEnd() || p.current() != ')' {
-			return 0, p.syntaxError("expected closing parenthesis")
+			return 0, p.syntaxError("Close the open parenthesis before calculating.")
 		}
 		p.position++
 		return value, nil
@@ -197,7 +194,7 @@ func (p *parser) parsePrimary() (float64, error) {
 		p.position += len("sqrt")
 		p.skipWhitespace()
 		if p.atEnd() || p.current() != '(' {
-			return 0, p.syntaxError("expected opening parenthesis after sqrt")
+			return 0, p.syntaxError("Write square root with parentheses, for example sqrt(9).")
 		}
 		p.position++
 		value, err := p.parseExpression()
@@ -206,15 +203,15 @@ func (p *parser) parsePrimary() (float64, error) {
 		}
 		p.skipWhitespace()
 		if p.atEnd() || p.current() != ')' {
-			return 0, p.syntaxError("expected closing parenthesis after sqrt argument")
+			return 0, p.syntaxError("Close the square root with a parenthesis before calculating.")
 		}
 		p.position++
 		if value < 0 {
-			return 0, p.mathError("cannot calculate the square root of a negative number")
+			return 0, p.mathError("Square root is only available for zero or positive numbers.")
 		}
 		result := math.Sqrt(value)
 		if !isFinite(result) {
-			return 0, p.mathError("square root produced a non-finite result")
+			return 0, p.mathError("The square root result is too large or undefined.")
 		}
 		return result, nil
 	}
@@ -238,7 +235,7 @@ func (p *parser) parseNumber() (float64, error) {
 		}
 	}
 	if digits == 0 {
-		return 0, p.syntaxError("expected a number, parenthesized expression, or sqrt call")
+		return 0, p.syntaxError("Enter a number, a parenthesized expression, or sqrt(...).")
 	}
 
 	if !p.atEnd() && (p.current() == 'e' || p.current() == 'E') {
@@ -251,13 +248,13 @@ func (p *parser) parseNumber() (float64, error) {
 			p.position++
 		}
 		if exponentStart == p.position {
-			return 0, p.syntaxError("expected digits in number exponent")
+			return 0, p.syntaxError("Complete the exponent with one or more digits.")
 		}
 	}
 
 	value, err := strconv.ParseFloat(p.input[start:p.position], 64)
 	if err != nil || !isFinite(value) {
-		return 0, p.mathError("number is outside the finite float64 range")
+		return 0, p.mathError("The number is too large to calculate.")
 	}
 	return value, nil
 }

@@ -62,8 +62,13 @@ describe('calculator', () => {
     }))
   })
 
-  it('shows an API error and preserves the expression', async () => {
-    mockFetch({ error: { code: 'math_error', message: 'Division by zero' } }, false, 422)
+  it('keeps API details in a dismissible toast and a short code in the display', async () => {
+    mockFetch({
+      error: {
+        code: 'math_error',
+        message: 'Division by zero is not allowed for this calculation',
+      },
+    }, false, 422)
     const user = userEvent.setup()
     render(<App />)
 
@@ -72,8 +77,48 @@ describe('calculator', () => {
     await user.click(screen.getByRole('button', { name: '0' }))
     await user.click(screen.getByRole('button', { name: 'Calculate result' }))
 
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Division by zero'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('MATH ERROR'))
+    expect(screen.getByRole('status')).not.toHaveTextContent('Division by zero')
+    expect(screen.getByRole('alert')).toHaveTextContent('math_error')
+    expect(screen.getByRole('alert')).toHaveTextContent('Division by zero is not allowed for this calculation')
     expect(screen.getByTestId('expression')).toHaveTextContent('4÷0')
+
+    await user.click(screen.getByRole('button', { name: 'Dismiss error' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('MATH ERROR')
+  })
+
+  it('automatically dismisses error details without removing the display code', async () => {
+    let resolveFetch!: (response: Response) => void
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise((resolve) => {
+      resolveFetch = resolve
+    }))
+    vi.useFakeTimers()
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: '1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate result' }))
+    await act(async () => resolveFetch({
+      ok: false,
+      status: 400,
+      json: vi.fn().mockResolvedValue({
+        error: {
+          code: 'invalid_expression',
+          message: 'The expression is incomplete. Add a number or another expression to complete it.',
+          position: 2,
+        },
+      }),
+    } as unknown as Response))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('The expression is incomplete')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('position 2')
+    await act(() => vi.advanceTimersByTimeAsync(7999))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('SYNTAX ERROR')
   })
 
   it('avoids flashing the calculating state for a fast response', async () => {

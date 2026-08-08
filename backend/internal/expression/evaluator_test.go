@@ -90,3 +90,17 @@ func TestEvaluateRejectsOversizedExpression(t *testing.T) {
 		t.Fatalf("oversized expression was classified as a math error: %v", err)
 	}
 }
+
+func TestSyntaxErrorSeparatesGuidanceFromPosition(t *testing.T) {
+	_, err := Evaluate("1*")
+	var expressionError *Error
+	if !errors.As(err, &expressionError) {
+		t.Fatalf("error type = %T, want *Error", err)
+	}
+	if expressionError.Error() != "The expression is incomplete. Add a number or another expression to complete it." {
+		t.Fatalf("error message = %q", expressionError.Error())
+	}
+	if expressionError.Position != 2 {
+		t.Fatalf("error position = %d, want 2", expressionError.Position)
+	}
+}

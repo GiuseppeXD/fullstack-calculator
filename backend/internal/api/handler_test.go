@@ -11,11 +11,13 @@ import (
 
 func TestCalculationHandler(t *testing.T) {
 	tests := []struct {
-		name       string
-		body       string
-		wantStatus int
-		wantResult *float64
-		wantCode   string
+		name         string
+		body         string
+		wantStatus   int
+		wantResult   *float64
+		wantCode     string
+		wantMessage  string
+		wantPosition *int
 	}{
 		{name: "valid expression", body: `{"expression":"sqrt(16) + 2^3"}`, wantStatus: http.StatusOK, wantResult: float64Pointer(12)},
 		{name: "zero result", body: `{"expression":"1 - 1"}`, wantStatus: http.StatusOK, wantResult: float64Pointer(0)},
@@ -26,9 +28,23 @@ func TestCalculationHandler(t *testing.T) {
 		{name: "unknown field", body: `{"expression":"1+1","extra":true}`, wantStatus: http.StatusBadRequest, wantCode: "invalid_request"},
 		{name: "trailing JSON value", body: `{"expression":"1+1"} {}`, wantStatus: http.StatusBadRequest, wantCode: "invalid_request"},
 		{name: "trailing text", body: `{"expression":"1+1"} trailing`, wantStatus: http.StatusBadRequest, wantCode: "invalid_request"},
-		{name: "invalid expression", body: `{"expression":"1 +"}`, wantStatus: http.StatusBadRequest, wantCode: "invalid_expression"},
-		{name: "unexpected token", body: `{"expression":"2 & 3"}`, wantStatus: http.StatusBadRequest, wantCode: "invalid_expression"},
-		{name: "division by zero", body: `{"expression":"10 / 0"}`, wantStatus: http.StatusUnprocessableEntity, wantCode: "math_error"},
+		{
+			name:         "incomplete expression",
+			body:         `{"expression":"1*"}`,
+			wantStatus:   http.StatusBadRequest,
+			wantCode:     "invalid_expression",
+			wantMessage:  "The expression is incomplete. Add a number or another expression to complete it.",
+			wantPosition: intPointer(2),
+		},
+		{
+			name:         "unexpected token",
+			body:         `{"expression":"2 & 3"}`,
+			wantStatus:   http.StatusBadRequest,
+			wantCode:     "invalid_expression",
+			wantMessage:  `The symbol '&' cannot be used here.`,
+			wantPosition: intPointer(2),
+		},
+		{name: "division by zero", body: `{"expression":"10 / 0"}`, wantStatus: http.StatusUnprocessableEntity, wantCode: "math_error", wantMessage: "Division by zero is not allowed."},
 		{name: "negative square root", body: `{"expression":"sqrt(-4)"}`, wantStatus: http.StatusUnprocessableEntity, wantCode: "math_error"},
 		{name: "non-finite result", body: `{"expression":"1e308 * 1e308"}`, wantStatus: http.StatusUnprocessableEntity, wantCode: "math_error"},
 		{name: "oversized body", body: `{"expression":"` + strings.Repeat("1", maxRequestBodyBytes) + `"}`, wantStatus: http.StatusBadRequest, wantCode: "invalid_request"},
@@ -51,8 +67,9 @@ func TestCalculationHandler(t *testing.T) {
 			var payload struct {
 				Result *float64 `json:"result"`
 				Error  *struct {
-					Code    string `json:"code"`
-					Message string `json:"message"`
+					Code     string `json:"code"`
+					Message  string `json:"message"`
+					Position *int   `json:"position"`
 				} `json:"error"`
 			}
 			if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
@@ -76,6 +93,16 @@ func TestCalculationHandler(t *testing.T) {
 			}
 			if payload.Error.Message == "" {
 				t.Fatal("error message is empty")
+			}
+			if test.wantMessage != "" && payload.Error.Message != test.wantMessage {
+				t.Fatalf("error message = %q, want %q", payload.Error.Message, test.wantMessage)
+			}
+			if test.wantPosition != nil {
+				if payload.Error.Position == nil || *payload.Error.Position != *test.wantPosition {
+					t.Fatalf("error position = %v, want %d", payload.Error.Position, *test.wantPosition)
+				}
+			} else if payload.Error.Position != nil {
+				t.Fatalf("unexpected error position: %d", *payload.Error.Position)
 			}
 		})
 	}
@@ -117,5 +144,9 @@ func TestRoutesAndMethods(t *testing.T) {
 }
 
 func float64Pointer(value float64) *float64 {
+	return &value
+}
+
+func intPointer(value int) *int {
 	return &value
 }

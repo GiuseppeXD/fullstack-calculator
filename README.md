@@ -102,14 +102,16 @@ Successful response:
 Syntax errors return `400 Bad Request`:
 
 ```json
-{"error":{"code":"invalid_expression","message":"expected a value at position 3"}}
+{"error":{"code":"invalid_expression","message":"The expression is incomplete. Add a number or another expression to complete it.","position":3}}
 ```
 
 Invalid mathematical operations return `422 Unprocessable Entity`:
 
 ```json
-{"error":{"code":"math_error","message":"division by zero"}}
+{"error":{"code":"math_error","message":"Division by zero is not allowed."}}
 ```
+
+Syntax errors include a zero-based `position` as machine-readable metadata. User interfaces should present the actionable `message` and use `position` only when they can visually identify the relevant part of the expression.
 
 Requests must contain exactly one JSON object with one `expression` string. Expressions are limited to 4096 bytes.
 
