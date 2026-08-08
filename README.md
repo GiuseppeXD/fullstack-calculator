@@ -2,9 +2,11 @@
 
 A responsive scientific calculator with a React frontend and a Go expression API. The backend owns parsing and evaluation, so precedence and arithmetic behavior stay consistent across clients.
 
+![Radian CX-08 scientific calculator interface](./fullstack-calculator.jpg)
+
 ## Features
 
-- Addition, subtraction, multiplication, division, exponentiation, and square root
+- Addition, subtraction, multiplication, division, exponentiation, square root, and percentage
 - Standard operator precedence, parentheses, unary signs, decimals, and scientific notation
 - Responsive keypad with keyboard input and accessible labels
 - Structured validation and math errors
@@ -21,6 +23,7 @@ A responsive scientific calculator with a React frontend and a Go expression API
 |       |-- api/                # HTTP transport and error mapping
 |       `-- expression/         # Parser and evaluator
 |-- frontend/
+|   |-- docker/nginx.conf       # Production proxy and static server
 |   `-- src/
 |       |-- api/                # Typed HTTP client
 |       `-- App.tsx             # Calculator state and interface
@@ -132,11 +135,12 @@ curl http://localhost:8080/healthz
 | `+`, `-` | Addition and subtraction | `8 - 3 + 2` |
 | `*`, `/` | Multiplication and division | `6 / 2 * 3` |
 | `^` | Right-associative exponentiation | `2 ^ 3 ^ 2` |
+| `%` | Divide the preceding value by 100 | `200 * 10%` |
 | `sqrt(...)` | Square root | `sqrt(81)` |
 | `(...)` | Explicit grouping | `(1 + 2) * 3` |
 | unary `+`, `-` | Signed values | `-2^2` |
 
-Exponentiation binds more tightly than unary signs, then multiplication/division, then addition/subtraction. For example, `-2^2` is `-4`, while `(-2)^2` is `4`.
+Postfix percentage binds most tightly, followed by exponentiation, unary signs, multiplication/division, then addition/subtraction. For example, `50%^2` is `0.25`, `-2^2` is `-4`, and `(-2)^2` is `4`.
 
 ## Tests And Coverage
 
@@ -175,6 +179,6 @@ npm run build
 - **Small React surface:** state remains local because there is one screen and no persisted history.
 - **Tailwind plus focused CSS:** utilities handle layout while custom styles provide the instrument-panel visual language.
 - **Same-origin production API:** Nginx proxies `/api` to the backend, avoiding production CORS configuration.
-- **No percentage operation:** percentage semantics vary by calculator and were intentionally deferred.
+- **Unary percentage:** `%` divides the preceding value by 100. Contextual calculator behavior such as interpreting `200 + 10%` as `220` remains intentionally out of scope because it makes evaluation depend on the surrounding binary operator.
 - **No persistence:** calculations are not stored on either layer.
 - **Unit-focused verification:** Go evaluator/handler tests and React component tests cover the agreed v1 scope; browser E2E tests are deferred.

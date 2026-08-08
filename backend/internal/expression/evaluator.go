@@ -148,7 +148,7 @@ func (p *parser) parseUnary() (float64, error) {
 }
 
 func (p *parser) parsePower() (float64, error) {
-	base, err := p.parsePrimary()
+	base, err := p.parsePostfix()
 	if err != nil {
 		return 0, err
 	}
@@ -168,6 +168,22 @@ func (p *parser) parsePower() (float64, error) {
 		return 0, p.mathError("This exponent produces a result that is too large or undefined.")
 	}
 	return result, nil
+}
+
+func (p *parser) parsePostfix() (float64, error) {
+	value, err := p.parsePrimary()
+	if err != nil {
+		return 0, err
+	}
+
+	for {
+		p.skipWhitespace()
+		if p.atEnd() || p.current() != '%' {
+			return value, nil
+		}
+		p.position++
+		value /= 100
+	}
 }
 
 func (p *parser) parsePrimary() (float64, error) {

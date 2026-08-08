@@ -39,9 +39,11 @@ const keys: CalculatorKey[] = [
   { label: '=', value: 'equals', ariaLabel: 'Calculate result', tone: 'equals' },
   { label: '0', value: '0', wide: true },
   { label: '.', value: '.', ariaLabel: 'Decimal point' },
+  { label: '%', value: '%', ariaLabel: 'Percentage', tone: 'operator' },
 ]
 
 const operators = new Set(['+', '-', '*', '/', '^'])
+const postfixOperators = new Set(['%'])
 const loadingDelayMs = 150
 const minimumLoadingDurationMs = 300
 const toastDurationMs = 8000
@@ -64,7 +66,7 @@ function formatExpression(expression: string) {
 }
 
 function appendDecimal(expression: string) {
-  const currentNumber = expression.split(/[+\-*/^()]/).at(-1) ?? ''
+  const currentNumber = expression.split(/[+\-*/^()%]/).at(-1) ?? ''
   return currentNumber.includes('.') ? expression : `${expression}${currentNumber ? '.' : '0.'}`
 }
 
@@ -163,7 +165,7 @@ export default function App() {
       return
     }
 
-    const shouldContinueResult = justEvaluated && operators.has(value) && result !== null
+    const shouldContinueResult = justEvaluated && (operators.has(value) || postfixOperators.has(value)) && result !== null
     const base = shouldContinueResult ? result : justEvaluated ? '' : expression
     let next = base
 
@@ -174,6 +176,9 @@ export default function App() {
     } else if (operators.has(value)) {
       if (!base && value !== '-') return
       next = operators.has(base.at(-1) ?? '') ? `${base.slice(0, -1)}${value}` : `${base}${value}`
+    } else if (postfixOperators.has(value)) {
+      if (!base || operators.has(base.at(-1) ?? '') || base.at(-1) === '(') return
+      next = `${base}${value}`
     } else {
       next = `${base}${value}`
     }
@@ -188,7 +193,7 @@ export default function App() {
       if (event.metaKey || event.ctrlKey || event.altKey) return
 
       let value: string | undefined
-      if (/^[0-9.+\-*/^()]$/.test(event.key)) value = event.key
+      if (/^[0-9.+\-*/^()%]$/.test(event.key)) value = event.key
       if (event.key === 'Enter' || event.key === '=') value = 'equals'
       if (event.key === 'Backspace' || event.key === 'Delete') value = 'backspace'
       if (event.key === 'Escape') value = 'clear'
