@@ -231,7 +231,8 @@ export default function App() {
               type="button"
               className={`calculator-key key-${key.tone ?? 'number'} ${key.wide ? 'col-span-2' : ''}`}
               aria-label={key.ariaLabel ?? key.label}
-              disabled={loading}
+              aria-disabled={loading}
+              disabled={showCalculating}
               onClick={() => pressKey(key.value)}
             >
               {key.label}

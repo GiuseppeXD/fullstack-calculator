@@ -89,6 +89,10 @@ describe('calculator', () => {
     fireEvent.click(screen.getByRole('button', { name: '6' }))
     fireEvent.click(screen.getByRole('button', { name: 'Calculate result' }))
 
+    expect(screen.getByRole('button', { name: '6' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '6' })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '9' }))
+    expect(screen.getByTestId('expression')).toHaveTextContent('6×6')
     expect(screen.queryByText('CALCULATING')).not.toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(47))
     await act(async () => resolveFetch({
@@ -116,6 +120,7 @@ describe('calculator', () => {
     expect(screen.queryByText('CALCULATING')).not.toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(1))
     expect(screen.getByText('CALCULATING')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '9' })).toBeDisabled()
 
     await act(async () => resolveFetch({
       ok: true,
@@ -128,5 +133,6 @@ describe('calculator', () => {
 
     expect(screen.queryByText('CALCULATING')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('= 9')
+    expect(screen.getByRole('button', { name: '9' })).toBeEnabled()
   })
 })
