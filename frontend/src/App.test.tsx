@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -12,7 +12,10 @@ function mockFetch(body: unknown, ok = true, status = 200) {
 }
 
 describe('calculator', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
 
   it('enters an expression using the keypad', async () => {
     const user = userEvent.setup()
@@ -71,5 +74,59 @@ describe('calculator', () => {
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Division by zero'))
     expect(screen.getByTestId('expression')).toHaveTextContent('4÷0')
+  })
+
+  it('avoids flashing the calculating state for a fast response', async () => {
+    let resolveFetch!: (response: Response) => void
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise((resolve) => {
+      resolveFetch = resolve
+    }))
+    vi.useFakeTimers()
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: '6' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Multiply' }))
+    fireEvent.click(screen.getByRole('button', { name: '6' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate result' }))
+
+    expect(screen.queryByText('CALCULATING')).not.toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(47))
+    await act(async () => resolveFetch({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue({ result: 36 }),
+    } as unknown as Response))
+
+    expect(screen.queryByText('CALCULATING')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('= 36')
+  })
+
+  it('keeps a visible calculating state long enough to transition smoothly', async () => {
+    let resolveFetch!: (response: Response) => void
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise((resolve) => {
+      resolveFetch = resolve
+    }))
+    vi.useFakeTimers()
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: '9' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate result' }))
+
+    await act(() => vi.advanceTimersByTimeAsync(149))
+    expect(screen.queryByText('CALCULATING')).not.toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(screen.getByText('CALCULATING')).toBeInTheDocument()
+
+    await act(async () => resolveFetch({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue({ result: 9 }),
+    } as unknown as Response))
+    await act(() => vi.advanceTimersByTimeAsync(299))
+    expect(screen.getByText('CALCULATING')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+
+    expect(screen.queryByText('CALCULATING')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('= 9')
   })
 })

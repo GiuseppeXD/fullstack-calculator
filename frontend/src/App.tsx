@@ -37,6 +37,12 @@ const keys: CalculatorKey[] = [
 ]
 
 const operators = new Set(['+', '-', '*', '/', '^'])
+const loadingDelayMs = 150
+const minimumLoadingDurationMs = 300
+
+function delay(duration: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, duration))
+}
 
 function formatExpression(expression: string) {
   return expression.replaceAll('*', '×').replaceAll('/', '÷').replaceAll('sqrt', '√')
@@ -52,6 +58,8 @@ export default function App() {
   const [result, setResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [showCalculating, setShowCalculating] = useState(false)
+  const [displayRevision, setDisplayRevision] = useState(0)
   const [justEvaluated, setJustEvaluated] = useState(false)
   const requestRef = useRef<AbortController | null>(null)
 
@@ -62,18 +70,41 @@ export default function App() {
     const controller = new AbortController()
     requestRef.current = controller
     setLoading(true)
+    setShowCalculating(false)
     setError(null)
+
+    let calculatingShownAt: number | null = null
+    const loadingTimer = window.setTimeout(() => {
+      calculatingShownAt = performance.now()
+      setShowCalculating(true)
+    }, loadingDelayMs)
 
     try {
       const response = await calculate({ expression }, controller.signal)
+      window.clearTimeout(loadingTimer)
+      if (calculatingShownAt !== null) {
+        await delay(Math.max(0, minimumLoadingDurationMs - (performance.now() - calculatingShownAt)))
+      }
+      if (controller.signal.aborted) return
       setResult(String(response.result))
+      setDisplayRevision((current) => current + 1)
       setJustEvaluated(true)
     } catch (caughtError) {
       if (caughtError instanceof DOMException && caughtError.name === 'AbortError') return
+      window.clearTimeout(loadingTimer)
+      if (calculatingShownAt !== null) {
+        await delay(Math.max(0, minimumLoadingDurationMs - (performance.now() - calculatingShownAt)))
+      }
+      if (controller.signal.aborted) return
       setResult(null)
       setError(caughtError instanceof Error ? caughtError.message : 'Unable to calculate')
+      setDisplayRevision((current) => current + 1)
     } finally {
-      if (requestRef.current === controller) setLoading(false)
+      window.clearTimeout(loadingTimer)
+      if (requestRef.current === controller) {
+        setShowCalculating(false)
+        setLoading(false)
+      }
     }
   }
 
@@ -154,8 +185,8 @@ export default function App() {
             <h1 className="mt-1 text-sm font-semibold tracking-[0.16em] text-slate-200">MODEL CX-08</h1>
           </div>
           <div className="flex items-center gap-2 text-[0.62rem] uppercase tracking-[0.2em] text-slate-500">
-            <span className={`status-light ${loading ? 'animate-pulse bg-amber-300' : 'bg-emerald-400'}`} />
-            {loading ? 'Compute' : 'Ready'}
+            <span className={`status-light ${showCalculating ? 'animate-pulse bg-amber-300' : 'bg-emerald-400'}`} />
+            {showCalculating ? 'Compute' : 'Ready'}
           </div>
         </header>
 
@@ -177,7 +208,13 @@ export default function App() {
               role="status"
               aria-live="polite"
             >
-              {loading ? <span className="scan-text text-lg tracking-[0.22em]">CALCULATING</span> : error ?? (result !== null ? `= ${result}` : '')}
+              {showCalculating ? (
+                <span className="scan-text display-state text-lg tracking-[0.22em]">CALCULATING</span>
+              ) : error ? (
+                <span key={`error-${displayRevision}`} className="display-state">{error}</span>
+              ) : result !== null ? (
+                <span key={`result-${displayRevision}`} className="display-state">= {result}</span>
+              ) : null}
             </p>
           </div>
         </div>
