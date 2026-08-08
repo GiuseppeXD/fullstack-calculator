@@ -30,8 +30,9 @@ type errorResponse struct {
 }
 
 type errorDetail struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Code     string `json:"code"`
+	Message  string `json:"message"`
+	Position *int   `json:"position,omitempty"`
 }
 
 func NewHandler() http.Handler {
@@ -86,7 +87,12 @@ func handleCalculation(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusUnprocessableEntity, "math_error", expressionError.Error())
 				return
 			}
-			writeError(w, http.StatusBadRequest, "invalid_expression", expressionError.Error())
+			position := expressionError.Position
+			writeJSON(w, http.StatusBadRequest, errorResponse{Error: errorDetail{
+				Code:     "invalid_expression",
+				Message:  expressionError.Error(),
+				Position: &position,
+			}})
 			return
 		}
 		writeError(w, http.StatusInternalServerError, "calculation_failed", "calculation failed")

@@ -9,7 +9,11 @@ describe('calculate', () => {
       ok: false,
       status: 400,
       json: vi.fn().mockResolvedValue({
-        error: { code: 'invalid_expression', message: 'Unexpected token at position 1' },
+        error: {
+          code: 'invalid_expression',
+          message: 'The symbol "." cannot be used here.',
+          position: 1,
+        },
       }),
     } as unknown as Response)
 
@@ -18,7 +22,8 @@ describe('calculate', () => {
     expect(error).toBeInstanceOf(CalculationError)
     expect(error).toMatchObject({
       code: 'invalid_expression',
-      message: 'Unexpected token at position 1',
+      message: 'The symbol "." cannot be used here.',
+      position: 1,
     })
   })
 

@@ -103,11 +103,16 @@ describe('calculator', () => {
       ok: false,
       status: 400,
       json: vi.fn().mockResolvedValue({
-        error: { code: 'invalid_expression', message: 'Expected a value at position 2' },
+        error: {
+          code: 'invalid_expression',
+          message: 'The expression is incomplete. Add a number or another expression to complete it.',
+          position: 2,
+        },
       }),
     } as unknown as Response))
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Expected a value at position 2')
+    expect(screen.getByRole('alert')).toHaveTextContent('The expression is incomplete')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('position 2')
     await act(() => vi.advanceTimersByTimeAsync(7999))
     expect(screen.getByRole('alert')).toBeInTheDocument()
     await act(() => vi.advanceTimersByTimeAsync(1))

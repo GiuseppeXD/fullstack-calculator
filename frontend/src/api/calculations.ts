@@ -10,6 +10,7 @@ interface ErrorResponse {
   error?: {
     code?: string
     message?: string
+    position?: number
   }
   message?: string
 }
@@ -18,6 +19,7 @@ export class CalculationError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly position?: number,
   ) {
     super(message)
     this.name = 'CalculationError'
@@ -45,6 +47,7 @@ export async function calculate(
     throw new CalculationError(
       details.error?.code ?? 'request_error',
       details.error?.message ?? details.message ?? `Calculation failed (${response.status})`,
+      details.error?.position,
     )
   }
 
